@@ -1,0 +1,134 @@
+{
+  "config": {
+    "_comment": "Claude-only version of the study: three Claude model sizes through the signed-in Claude Code CLI, so calls count against your Claude subscription. The sizes stand in for the weak-vs-strong comparison (VH-3). Aliases are resolved by Claude Code; the report records which model actually answered. Smoke test first: run.py run --models models.claude-sizes.json --suite hard --tasks K1 --conditions raw",
+    "targets": [
+      "claude-haiku",
+      "claude-sonnet",
+      "claude-opus"
+    ],
+    "enricher": "claude-haiku-enricher",
+    "judge": null,
+    "models": [
+      {
+        "name": "claude-haiku",
+        "family": "claude",
+        "type": "cli",
+        "parse": "claude_json",
+        "model": "haiku",
+        "cmd": [
+          "claude",
+          "-p",
+          "--model",
+          "{model}",
+          "--output-format",
+          "json",
+          "--system-prompt",
+          "{system}",
+          "--tools",
+          "",
+          "--strict-mcp-config",
+          "--disable-slash-commands",
+          "--setting-sources",
+          "",
+          "--no-session-persistence"
+        ],
+        "price_in_per_mtok": null,
+        "price_out_per_mtok": null
+      },
+      {
+        "name": "claude-sonnet",
+        "family": "claude",
+        "type": "cli",
+        "parse": "claude_json",
+        "model": "sonnet",
+        "cmd": [
+          "claude",
+          "-p",
+          "--model",
+          "{model}",
+          "--output-format",
+          "json",
+          "--system-prompt",
+          "{system}",
+          "--tools",
+          "",
+          "--strict-mcp-config",
+          "--disable-slash-commands",
+          "--setting-sources",
+          "",
+          "--no-session-persistence"
+        ],
+        "price_in_per_mtok": null,
+        "price_out_per_mtok": null
+      },
+      {
+        "name": "claude-opus",
+        "family": "claude",
+        "type": "cli",
+        "parse": "claude_json",
+        "model": "opus",
+        "cmd": [
+          "claude",
+          "-p",
+          "--model",
+          "{model}",
+          "--output-format",
+          "json",
+          "--system-prompt",
+          "{system}",
+          "--tools",
+          "",
+          "--strict-mcp-config",
+          "--disable-slash-commands",
+          "--setting-sources",
+          "",
+          "--no-session-persistence"
+        ],
+        "price_in_per_mtok": null,
+        "price_out_per_mtok": null
+      },
+      {
+        "name": "claude-haiku-enricher",
+        "family": "claude",
+        "type": "cli",
+        "parse": "claude_json",
+        "model": "haiku",
+        "cmd": [
+          "claude",
+          "-p",
+          "--model",
+          "{model}",
+          "--output-format",
+          "json",
+          "--system-prompt",
+          "{system}",
+          "--tools",
+          "",
+          "--strict-mcp-config",
+          "--disable-slash-commands",
+          "--setting-sources",
+          "",
+          "--no-session-persistence"
+        ],
+        "price_in_per_mtok": null,
+        "price_out_per_mtok": null
+      }
+    ]
+  },
+  "targets": [
+    "claude-haiku",
+    "claude-sonnet",
+    "claude-opus"
+  ],
+  "enricher": "claude-haiku-enricher",
+  "judge": null,
+  "conditions": [
+    "raw"
+  ],
+  "repeats": 1,
+  "top_k": 4,
+  "wide_k": 10,
+  "enricher_k": 10,
+  "suite": "hard",
+  "mock": false
+}
