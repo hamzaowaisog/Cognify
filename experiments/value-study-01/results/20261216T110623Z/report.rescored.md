@@ -1,6 +1,6 @@
 # Cognify value study 01: results
 
-Run: `20261216T110623Z` · targets: claude-cli · enricher: claude-cli-small · judge: None · repeats: 3 · tasks: 16
+Run: `20261216T110623Z` · suite: base · targets: claude-cli · enricher: claude-cli-small · judge: None · repeats: 3 · tasks: 16
 
 > Re-scored with the current checks: 11 task results changed from the original report.md.
 

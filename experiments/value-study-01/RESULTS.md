@@ -81,8 +81,8 @@ The question the study was designed to answer is not fully answered yet. Three t
 
 ## Suggested next run
 
-1. Sign in to Codex (`codex login`) and fix the Gemini CLI start-up, then rerun all four conditions on three targets, ideally including one small or local model.
-2. Add a harder retrieval variant (more distractor documents, paraphrased requests) so that choosing the right context is itself difficult.
+1. Sign in to Codex (`codex login`) and fix the Gemini CLI start-up, so three targets run, ideally including one small or local model.
+2. Run the hard suite (`--suite hard`, added after this run; see README "The hard suite"). It adds look-alike documents and reworded requests, so choosing the right context is itself difficult, plus a `context_wide` control.
 3. Turn on the judge to label requirement sources.
 
 ## Files

@@ -52,7 +52,27 @@ Fixed before any run, implemented in `run.py` (`verdicts`), so results can't be 
 4. **VH-3 supported** if the weakest model with enrichment comes within 5 points of the strongest model with plain retrieval.
 5. **Outcome:** GO to Phase 2 if (2) and (3) hold. NARROW (re-scope first) if only (1) holds or (2) holds on one model. NO-GO as framed otherwise. A failed gate (3) blocks GO regardless.
 
+6. **Hard suite only (added 16 Dec 2026, before any hard-suite run):** a GO also needs `enriched` to beat `context_wide` by at least 10 points on at least 2 of 3 models, so that a win can't come just from the enricher seeing more chunks than plain retrieval passes on. The NARROW and NO-GO outcomes use the weaker of rules (2) and (6).
+
 Each run's report also shows paired differences with 95% bootstrap intervals over tasks, and pass rates by task class, so a NARROW outcome says where the value is.
+
+## The hard suite
+
+The first run (`results/20261216T110623Z`, see `RESULTS.md`) showed plain retrieval doing almost all the work, partly because retrieval was easy: BM25 found every needed document in its top 4. `--suite hard` makes finding the right context the hard part, so the enricher's choice of context can matter:
+
+- **Look-alike documents.** `kb_hard/` adds nine documents that share vocabulary with the real ones but don't apply: the batch importer's log format, mobile app-store release notes, a draft 2027 tier proposal, marketplace refunds, the legacy partner gateway's error shape, quote numbering, sales-dashboard metrics, a paused EU VAT pilot, and frontend conventions. Each one says inside it what it covers, so the right answer is still clear to a careful reader.
+- **Reworded requests.** `HARD_REQUESTS` in `tasks.py` asks the 13 context tasks the way a teammate might ("what the customer ends up paying for a bill", "their money back"), with fewer of the documents' own keywords. Every stated constraint is kept, and the checks and reference answers are unchanged.
+- **More candidates for the enricher.** The enricher sees the top 10 chunks and picks what is relevant; `context` still passes the top 4.
+- **A fairness control.** A fifth condition, `context_wide`, passes all 10 candidates to the target with no selection. Comparing `enriched` with it separates the value of choosing context from the value of simply seeing more.
+
+On this suite BM25's recall of the needed documents drops from 17/17 to 12/17 in the top 4, stays 17/17 in the top 10, and every one of the 13 context tasks gets at least one document that doesn't apply in its top 4 (`run.py validate` prints the recall).
+
+```bash
+python3 run.py run --models models.json --suite hard --tasks K1 --conditions raw   # smoke test
+python3 run.py run --models models.json --suite hard --repeats 3
+```
+
+A hard-suite repeat is 16 tasks × 5 conditions × 3 models = 240 target calls plus 32 enricher calls.
 
 ## Running it
 
@@ -95,6 +115,6 @@ What changes in CLI mode:
 
 - **Small and synthetic.** 16 tasks on a made-up project. One task flipping moves a model's pass rate by about 6 points. This is a signal check before Phase 2, not a benchmark.
 - **Same author for tasks and enricher prompt.** The enricher prompt was written alongside the tasks, which may flatter it. A stronger follow-up would use tasks written by someone else.
-- **Retrieval is easy here.** BM25 reaches 17/17 recall on the needed docs, so this study can't show value from smarter retrieval, only from requirement extraction and context selection on top of retrieval.
+- **Retrieval is easy in the base suite.** BM25 reaches 17/17 recall on the needed docs there, so the base suite can't show value from smarter context selection. The hard suite addresses this, though its look-alikes and rewordings were written by the same author as the enricher prompt.
 - **Some checks are heuristics** (W3's tone and sentence count, K3 could be guessed since 30 days is a common default).
 - **Interactive clarification (VH-6) and per-model renderers (VH-4) are out of scope.**

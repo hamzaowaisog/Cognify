@@ -230,3 +230,50 @@ NEEDED_DOCS = {
 }
 
 BY_ID = {t["id"]: t for t in TASKS}
+
+# ---------------------------------------------------------------- hard suite
+# The same tasks, checks and gold answers, asked the way a teammate might
+# actually phrase them: fewer of the knowledge base's own keywords, so plain
+# keyword retrieval has to work harder. Used with `--suite hard`, which also
+# adds look-alike distractor documents from kb_hard/. Every constraint the
+# base request states is kept word for word in meaning, because the "stated"
+# checks depend on it. Generic tasks need no context and are unchanged.
+HARD_REQUESTS = {
+    "C1": ("Each of our services writes one line per event. Write a Python function parse_log_line(line) that "
+           "extracts the severity, the service that emitted it and the request id from such a line. "
+           "Return them as a dict with keys level, service, request_id."),
+    "C2": ("Write invoice_total(lines, tier, region) that returns what the customer ends up paying for a bill. "
+           "Each line is a (unit_price_cents, qty) tuple."),
+    "C3": ("Write next_invoice_id(last_id, year) that hands out the identifier for the next bill we issue. "
+           "last_id is the most recent one, or None if we haven't issued any yet."),
+    "C4": ("Write is_refund_eligible(purchase_date, request_date, tier) so support can tell whether a customer "
+           "asking for their money back is still in time. The dates are ISO date strings. "
+           "Don't use any third-party packages."),
+    "C5": ("Write make_error(code) that builds, as a Python dict, the body our endpoints send back when a call "
+           "fails with the given code. If the code isn't one we define, treat it as INTERNAL."),
+    "W1": ("Ticket 482 merged: we stopped double-charging VAT on export invoices. Write its changelog line. "
+           "Reply with only the line."),
+    "W2": ("Ticket 517 merged: clients that go over the rate limit now get a 429 with a Retry-After header. "
+           "Write its changelog line and keep it under 50 characters. Reply with only the line."),
+    "W3": ("A gold customer who paid 45 days ago wants to know if they can still have their money back. "
+           "Draft a two-sentence reply. Reply with only the message."),
+    "K1": "How much VAT goes on a bill for a customer in the south?",
+    "K2": "For our billing reports, what counts as an active customer?",
+    "K3": "A silver customer wants their money back. How many days do they have to ask?",
+    "K4": "What categories can we tag a changelog line with?",
+    "K5": "In one word: how much off does a gold customer get?",
+}
+
+SUITES = ("base", "hard")
+
+
+def request_for(task, suite="base"):
+    """The request text a task uses in the given suite."""
+    if suite == "hard":
+        return HARD_REQUESTS.get(task["id"], task["request"])
+    return task["request"]
+
+
+def kb_dirs(suite="base"):
+    """Knowledge-base folders (relative to this file) for the given suite."""
+    return ["kb", "kb_hard"] if suite == "hard" else ["kb"]

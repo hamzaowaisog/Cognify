@@ -4,6 +4,7 @@
   python3 run.py validate                      # prove the checks are sound (no model calls)
   python3 run.py selftest                      # plumbing test with a fake model (no network, NOT results)
   python3 run.py run --models models.json      # the real study (needs API keys; spends money)
+  python3 run.py run --models models.json --suite hard   # reworded requests + look-alike documents
   python3 run.py report results/<run-dir>      # rebuild report.md from a run's JSONL
   python3 run.py rescore results/<run-dir>     # re-score saved outputs with the current checks
 
@@ -17,10 +18,17 @@ import cognify_lite as cl  # noqa: E402
 import gold  # noqa: E402
 import providers  # noqa: E402
 import scoring  # noqa: E402
-from tasks import TASKS, NEEDED_DOCS, BY_ID  # noqa: E402
+from tasks import TASKS, NEEDED_DOCS, BY_ID, SUITES, request_for, kb_dirs  # noqa: E402
 
 CONDITIONS = ["raw", "extracted", "context", "enriched"]
-TOP_K = 4
+# The hard suite adds a control: plain retrieval with as many chunks as the enricher is shown.
+HARD_CONDITIONS = CONDITIONS + ["context_wide"]
+TOP_K = 4      # chunks plain retrieval ("context") passes to the target
+WIDE_K = 10    # candidate chunks the enricher sees in the hard suite, and what "context_wide" passes
+
+
+def load_suite_kb(suite):
+    return cl.load_kb([os.path.join(HERE, d) for d in kb_dirs(suite)])
 
 JUDGE_SYSTEM = """You audit a preprocessing step that rewrote a user's request into a list of requirements.
 For each requirement, decide one label:
@@ -43,14 +51,18 @@ def cmd_validate(_args):
         ok &= good_ok and bad_ok
         print(f"{t['id']:3} good={'PASS' if good_ok else 'FAIL'} bad_rejected={'yes' if bad_ok else 'NO'} "
               f"checks={len(t['checks'])} stated={g['stated_total']}")
-    kb = cl.load_kb(os.path.join(HERE, "kb"))
-    bm = cl.BM25(kb)
-    hit = tot = 0
-    for tid, need in NEEDED_DOCS.items():
-        docs = {c["doc"] for c in bm.search(BY_ID[tid]["request"], TOP_K)}
-        hit += sum(d in docs for d in need)
-        tot += len(need)
-    print(f"retrieval recall@{TOP_K} on needed docs: {hit}/{tot}")
+    for suite in SUITES:
+        bm = cl.BM25(load_suite_kb(suite))
+        for k in (TOP_K, WIDE_K):
+            hit = tot = 0
+            misses = []
+            for tid, need in NEEDED_DOCS.items():
+                docs = {c["doc"] for c in bm.search(request_for(BY_ID[tid], suite), k)}
+                hit += sum(d in docs for d in need)
+                tot += len(need)
+                misses += [f"{tid}:{d}" for d in need if d not in docs]
+            print(f"[{suite}] retrieval recall@{k} on needed docs: {hit}/{tot}"
+                  + (f"  missed: {', '.join(misses)}" if misses else ""))
     print("VALIDATION", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -64,9 +76,9 @@ def load_models(path):
     return targets, names[cfg["enricher"]], names.get(cfg.get("judge")), cfg
 
 
-def enrich(enricher, task, chunks, log):
+def enrich(enricher, task, request, chunks, log):
     """Returns (enrichment or None, call info). On failure the condition falls back to raw-equivalent rendering."""
-    prompt = cl.enricher_prompt(task["request"], chunks)
+    prompt = cl.enricher_prompt(request, chunks)
     try:
         r = providers.call(enricher, cl.ENRICHER_SYSTEM, prompt, max_tokens=8000, role="enricher")
     except providers.ProviderError as e:
@@ -77,12 +89,12 @@ def enrich(enricher, task, chunks, log):
                "latency_s": r["latency_s"], "reported_cost_usd": r.get("reported_cost_usd")}
 
 
-def judge(judge_cfg, task, chunks, enrichment):
+def judge(judge_cfg, request, chunks, enrichment):
     if not judge_cfg or not enrichment or not enrichment["requirements"]:
         return None
     reqs = "\n".join(f"{i}. [{r.get('source')}] {r['text']}" for i, r in enumerate(enrichment["requirements"]))
     ctx = "\n".join(f'<chunk id="{c["id"]}">\n{c["text"]}\n</chunk>' for c in (chunks or [])) or "(none)"
-    user = f"USER REQUEST:\n{task['request']}\n\nCONTEXT GIVEN TO PREPROCESSOR:\n{ctx}\n\nREQUIREMENTS:\n{reqs}"
+    user = f"USER REQUEST:\n{request}\n\nCONTEXT GIVEN TO PREPROCESSOR:\n{ctx}\n\nREQUIREMENTS:\n{reqs}"
     try:
         r = providers.call(judge_cfg, JUDGE_SYSTEM, user, max_tokens=4000, role="judge")
         d = json.loads(r["text"][r["text"].find("{"): r["text"].rfind("}") + 1])
@@ -103,7 +115,9 @@ def cmd_run(args, mock=False):
     run_dir = os.path.join(out_root, datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
     os.makedirs(run_dir, exist_ok=True)
     tasks = [t for t in TASKS if not args.tasks or t["id"] in args.tasks.split(",")]
-    conditions = args.conditions.split(",")
+    suite = args.suite
+    conditions = (args.conditions or ",".join(HARD_CONDITIONS if suite == "hard" else CONDITIONS)).split(",")
+    enricher_k = args.enricher_k or (WIDE_K if suite == "hard" else TOP_K)
     log_f = open(os.path.join(run_dir, "log.txt"), "a")
 
     def log(msg):
@@ -113,31 +127,33 @@ def cmd_run(args, mock=False):
 
     json.dump({"config": cfg, "targets": [t["name"] for t in targets], "enricher": enricher["name"],
                "judge": judge_cfg["name"] if judge_cfg else None, "conditions": conditions,
-               "repeats": args.repeats, "top_k": TOP_K, "mock": mock},
+               "repeats": args.repeats, "top_k": TOP_K, "wide_k": WIDE_K, "enricher_k": enricher_k,
+               "suite": suite, "mock": mock},
               open(os.path.join(run_dir, "meta.json"), "w"), indent=2)
 
-    kb = cl.load_kb(os.path.join(HERE, "kb"))
-    bm = cl.BM25(kb)
+    bm = cl.BM25(load_suite_kb(suite))
     rows = open(os.path.join(run_dir, "rows.jsonl"), "a")
     enr_rows = open(os.path.join(run_dir, "enrichment.jsonl"), "a")
 
     for t in tasks:
-        chunks = bm.search(t["request"], TOP_K)
+        request = request_for(t, suite)
+        ranked = bm.search(request, max(TOP_K, WIDE_K, enricher_k))
+        chunks, wide, cand = ranked[:TOP_K], ranked[:WIDE_K], ranked[:enricher_k]
         # One enrichment per task per condition, shared by every target model (same input, fair comparison).
         enr = {}
         if "extracted" in conditions:
-            enr["extracted"] = enrich(enricher, t, None, log)
+            enr["extracted"] = enrich(enricher, t, request, None, log)
         if "enriched" in conditions:
-            enr["enriched"] = enrich(enricher, t, chunks, log)
+            enr["enriched"] = enrich(enricher, t, request, cand, log)
         for cond, (e, info) in enr.items():
-            labels = judge(judge_cfg, t, chunks if cond == "enriched" else None, e)
+            labels = judge(judge_cfg, request, cand if cond == "enriched" else None, e)
             enr_rows.write(json.dumps({"task": t["id"], "condition": cond, "enrichment": e, "info": info,
                                        "judge_labels": labels}) + "\n")
             enr_rows.flush()
         for m in targets:
             for cond in conditions:
                 e, info = enr.get(cond, (None, None))
-                user = cl.render(cond, t["request"], e, chunks)
+                user = cl.render(cond, request, e, {"context_wide": wide, "enriched": cand}.get(cond, chunks))
                 for rep in range(args.repeats):
                     try:
                         r = providers.call(m, cl.TARGET_SYSTEM, user, max_tokens=8000)
@@ -233,7 +249,7 @@ def write_report(run_dir, rows_file="rows.jsonl", out_file="report.md", note=Non
               "Every number below comes from a mock provider that returns placeholder text. It only shows the pipeline runs end to end.", ""]
     else:
         L += ["# Cognify value study 01: results", ""]
-    L += [f"Run: `{os.path.basename(run_dir)}` · targets: {', '.join(models)} · enricher: {meta['enricher']} · "
+    L += [f"Run: `{os.path.basename(run_dir)}` · suite: {meta.get('suite', 'base')} · targets: {', '.join(models)} · enricher: {meta['enricher']} · "
           f"judge: {meta['judge']} · repeats: {meta['repeats']} · tasks: {len({r['task'] for r in rows})}", ""]
     if note:
         L += [f"> {note}", ""]
@@ -292,6 +308,8 @@ def write_report(run_dir, rows_file="rows.jsonl", out_file="report.md", note=Non
     # paired comparisons
     comps = [("extracted", "raw", "VH-1: requirement extraction vs raw"),
              ("enriched", "context", "Enrichment vs plain retrieval (Cognify's own contribution)"),
+             ("enriched", "context_wide", "Enrichment vs wide retrieval (same candidates, no selection)"),
+             ("context_wide", "context", "Wide vs top-4 retrieval (reference)"),
              ("enriched", "raw", "Full enrichment vs raw"),
              ("context", "raw", "Plain retrieval vs raw (reference)")]
     L += ["## Paired differences in task pass rate (95% bootstrap CI over tasks)", "",
@@ -344,10 +362,17 @@ def verdicts(models, diffs, rows, per_task, conds):
 
     vh1 = count("extracted", "raw") if "extracted" in conds else None
     enr = count("enriched", "context") if "enriched" in conds and "context" in conds else None
+    wide = count("enriched", "context_wide") if "enriched" in conds and "context_wide" in conds else None
     out.append(f"- **VH-1** (extraction gains ≥10 pts over raw on ≥{need} of {n_models} models): "
                f"{'n/a' if vh1 is None else ('SUPPORTED' if vh1 >= need else 'NOT SUPPORTED')} ({vh1} models).")
     out.append(f"- **Enrichment over plain retrieval** (≥10 pts over `context` on ≥{need} of {n_models} models): "
                f"{'n/a' if enr is None else ('SUPPORTED' if enr >= need else 'NOT SUPPORTED')} ({enr} models).")
+    if wide is not None:
+        out.append(f"- **Enrichment over wide retrieval** (≥10 pts over `context_wide`, which passes all {WIDE_K} "
+                   f"candidates the enricher saw, on ≥{need} of {n_models} models): "
+                   f"{'SUPPORTED' if wide >= need else 'NOT SUPPORTED'} ({wide} models). "
+                   "A GO needs this too, so that a win is not just from seeing more chunks.")
+        enr = min(enr, wide) if enr is not None else None
     # faithfulness gate
     gate_ok = True
     for m in models:
@@ -396,7 +421,12 @@ def main():
         s = sub.add_parser(name)
         if name == "run":
             s.add_argument("--models", required=True)
-        s.add_argument("--conditions", default=",".join(CONDITIONS))
+        s.add_argument("--conditions", default="",
+                       help="comma list; default is the suite's set (hard adds context_wide)")
+        s.add_argument("--suite", choices=SUITES, default="base",
+                       help="base: original requests and KB; hard: reworded requests plus look-alike documents")
+        s.add_argument("--enricher-k", type=int, default=0,
+                       help=f"candidate chunks shown to the enricher (default {TOP_K} for base, {WIDE_K} for hard)")
         s.add_argument("--repeats", type=int, default=1)
         s.add_argument("--tasks", default="")
     r = sub.add_parser("report")

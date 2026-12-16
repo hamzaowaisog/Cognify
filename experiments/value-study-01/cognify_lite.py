@@ -16,11 +16,12 @@ from collections import Counter
 # ---------------------------------------------------------------- retrieval
 
 def load_kb(kb_dir):
+    """Load one folder, or a list of folders, of markdown docs into chunks."""
+    dirs = [kb_dir] if isinstance(kb_dir, str) else list(kb_dir)
+    files = sorted((fn, d) for d in dirs for fn in os.listdir(d) if fn.endswith(".md"))
     chunks = []
-    for fn in sorted(os.listdir(kb_dir)):
-        if not fn.endswith(".md"):
-            continue
-        text = open(os.path.join(kb_dir, fn), encoding="utf-8").read()
+    for fn, d in files:
+        text = open(os.path.join(d, fn), encoding="utf-8").read()
         parts = re.split(r"\n(?=## )", text)
         title = parts[0].splitlines()[0].lstrip("# ").strip()
         for i, part in enumerate(parts):
@@ -126,7 +127,7 @@ def render(condition, request, enrichment=None, chunks=None):
         lines = "\n".join(f"- [{r.get('source', 'assumed')}] {r['text']}" for r in enrichment["requirements"])
         parts.append("## Requirements\nPrepared by a preprocessing step. If anything here conflicts with "
                      f"the original request, follow the original request.\n{lines}\n")
-    if condition == "context" and chunks:
+    if condition in ("context", "context_wide") and chunks:
         parts.append(_context_block(chunks))
     if condition == "enriched" and enrichment and chunks:
         sel = [c for c in chunks if c["id"] in enrichment["relevant_chunks"]]
