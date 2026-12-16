@@ -73,7 +73,7 @@ def enrich(enricher, task, chunks, log):
         return None, {"error": str(e), "in_tokens": 0, "out_tokens": 0, "latency_s": 0}
     e, err = cl.parse_enrichment(r["text"], [c["id"] for c in (chunks or [])])
     return e, {"error": err, "raw": r["text"], "in_tokens": r["in_tokens"], "out_tokens": r["out_tokens"],
-               "latency_s": r["latency_s"]}
+               "latency_s": r["latency_s"], "reported_cost_usd": r.get("reported_cost_usd")}
 
 
 def judge(judge_cfg, task, chunks, enrichment):
@@ -147,8 +147,8 @@ def cmd_run(args, mock=False):
                     s = scoring.summarize(res)
                     enr_in = info["in_tokens"] if info else 0
                     enr_out = info["out_tokens"] if info else 0
-                    tc = providers.cost_usd(m, r["in_tokens"], r["out_tokens"])
-                    ec = providers.cost_usd(enricher, enr_in, enr_out) if info else 0.0
+                    tc = providers.cost_usd(m, r["in_tokens"], r["out_tokens"], r.get("reported_cost_usd"))
+                    ec = providers.cost_usd(enricher, enr_in, enr_out, info.get("reported_cost_usd")) if info else 0.0
                     row = {"task": t["id"], "cls": t["cls"], "conflict": t.get("conflict", False), "model": m["name"],
                            "condition": cond, "repeat": rep, "error": err, "output": r["text"],
                            "checks": res["checks"], "check_kinds": res["kinds"], "score_error": res["error"], **s,

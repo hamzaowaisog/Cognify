@@ -1,0 +1,23 @@
+{
+  "_comment": "Runs the study through coding CLIs you are already signed in to, so calls count against your subscription usage instead of a paid API key. Run it on your own computer. Prices are null on purpose: Claude Code reports an API-equivalent cost, which the report shows; the others show tokens only. Flags change between CLI versions; check each command with `run.py run --models models.json --tasks K1 --conditions raw` first.",
+  "targets": ["claude-cli", "codex-cli", "gemini-cli"],
+  "enricher": "claude-cli-small",
+  "judge": "codex-cli",
+  "models": [
+    {"name": "claude-cli", "type": "cli", "parse": "claude_json",
+     "cmd": ["claude", "-p", "--output-format", "json", "--system-prompt", "{system}"],
+     "price_in_per_mtok": null, "price_out_per_mtok": null},
+    {"name": "claude-cli-small", "type": "cli", "parse": "claude_json", "model": "haiku",
+     "cmd": ["claude", "-p", "--model", "{model}", "--output-format", "json", "--system-prompt", "{system}"],
+     "price_in_per_mtok": null, "price_out_per_mtok": null},
+    {"name": "codex-cli", "type": "cli", "parse": "codex",
+     "cmd": ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--output-last-message", "{outfile}", "-"],
+     "price_in_per_mtok": null, "price_out_per_mtok": null},
+    {"name": "gemini-cli", "type": "cli", "parse": "gemini_json",
+     "cmd": ["gemini", "--output-format", "json", "-p", "{prompt}"],
+     "price_in_per_mtok": null, "price_out_per_mtok": null},
+    {"name": "grok-cli", "type": "cli", "parse": "text",
+     "cmd": ["REPLACE_WITH_YOUR_GROK_CLI_COMMAND", "{prompt}"],
+     "price_in_per_mtok": null, "price_out_per_mtok": null}
+  ]
+}

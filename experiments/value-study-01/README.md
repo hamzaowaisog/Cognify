@@ -68,7 +68,25 @@ python3 run.py run --models models.json --repeats 3
 python3 run.py report results/<run-dir>   # rebuild the report from rows.jsonl
 ```
 
-Providers supported: Anthropic Messages API, any OpenAI-compatible chat endpoint (OpenAI, Groq, Together, OpenRouter, or a local Ollama / llama.cpp server), and Gemini. A run writes `rows.jsonl` (every output and check), `enrichment.jsonl`, `log.txt` and `report.md` to `results/<timestamp>/`.
+Providers supported: Anthropic Messages API, any OpenAI-compatible chat endpoint (OpenAI, Groq, Together, OpenRouter, or a local Ollama / llama.cpp server), Gemini, and signed-in coding CLIs (see below). A run writes `rows.jsonl` (every output and check), `enrichment.jsonl`, `log.txt` and `report.md` to `results/<timestamp>/`.
+
+### Running through CLI subscriptions instead of API keys
+
+`models.cli.example.json` runs every call through coding CLIs you are already signed in to (Claude Code, Codex, Gemini CLI, and a slot for a Grok CLI), as one-shot child processes. Calls then count against your subscription usage instead of a paid API key. This has to run on your own computer, where those CLIs are installed and signed in.
+
+```bash
+cp models.cli.example.json models.json
+python3 run.py run --models models.json --tasks K1 --conditions raw   # smoke test: each CLI answers once
+python3 run.py run --models models.json --repeats 3
+```
+
+What changes in CLI mode:
+- **You measure the tool, not the bare model.** Each CLI wraps the model in its own system prompt, tools and user-level settings (for example a personal CLAUDE.md). That answers "does enrichment help the tools people actually use?" well, but cross-model comparisons get noisier. Each call runs in a fresh empty folder so the CLI has no project files to read and nothing to change.
+- **Latency includes CLI start-up** (often a few seconds). Compare added latency within one tool, not across tools.
+- **Cost** is null for subscriptions. Claude Code reports an API-equivalent cost, which the report shows; that is what the same calls would cost on the API, not what you are billed.
+- **Usage limits:** one repeat is about 256 calls (192 target, 32 enricher, 32 judge), which can use a noticeable part of a plan's limits.
+- **Flags drift between CLI versions.** If a smoke test fails, adjust that model's `cmd` template; placeholders are `{system}`, `{prompt}`, `{model}` and `{outfile}`.
+- **This is fine for a personal experiment, not a product design.** Consumer subscriptions are generally meant for personal use. Before Cognify itself routes other people's requests through a subscription CLI, check each provider's terms.
 
 **Size of a run:** 16 tasks × 4 conditions × 3 models = 192 target calls per repeat, plus 32 enricher calls (and 32 judge calls if a judge is set). At list prices this is a few dollars per repeat with a frontier model in the mix; a local open model costs nothing.
 

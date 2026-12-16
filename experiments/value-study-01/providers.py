@@ -9,7 +9,7 @@ Model config (one entry in models.json):
    "params": {...},                            # merged into the request body
    "price_in_per_mtok": 0.0, "price_out_per_mtok": 0.0}   # USD; null if unknown
 """
-import json, os, time, urllib.error, urllib.request
+import json, os, subprocess, tempfile, time, urllib.error, urllib.request
 
 
 class ProviderError(Exception):
@@ -78,6 +78,8 @@ def call(cfg, system, user, max_tokens=4000, role="target"):
         u = r.get("usageMetadata", {})
         out = dict(text=text, in_tokens=u.get("promptTokenCount", 0),
                    out_tokens=u.get("candidatesTokenCount", 0) + u.get("thoughtsTokenCount", 0), stop=cand.get("finishReason"))
+    elif typ == "cli":
+        out = _cli(cfg, system, user)
     elif typ == "mock":
         out = _mock(role, user)
     else:
@@ -86,10 +88,12 @@ def call(cfg, system, user, max_tokens=4000, role="target"):
     return out
 
 
-def cost_usd(cfg, in_tokens, out_tokens):
+def cost_usd(cfg, in_tokens, out_tokens, reported=None):
+    """Priced from models.json. A CLI on a subscription has no per-token price; if the
+    CLI reports an API-equivalent cost (Claude Code does), that is used instead."""
     pi, po = cfg.get("price_in_per_mtok"), cfg.get("price_out_per_mtok")
     if pi is None or po is None:
-        return None
+        return reported
     return (in_tokens * pi + out_tokens * po) / 1e6
 
 
@@ -104,3 +108,78 @@ def _mock(role, user):
         text = "MOCK OUTPUT"
     n = len(user) // 4
     return dict(text=text, in_tokens=n, out_tokens=len(text) // 4, stop="mock")
+
+
+# ---------------------------------------------------------------- CLI tools (subscription usage)
+
+def _cli(cfg, system, user):
+    """Run a coding CLI (Claude Code, Codex, Gemini CLI...) as a one-shot child process,
+    signed in with the user's own subscription, instead of calling an API with a key.
+
+    cfg["cmd"] is an argv template. Placeholders: {system}, {prompt}, {model}, {outfile}.
+    If {prompt} is absent the prompt goes on stdin. If {system} is absent the system text
+    is put in front of the prompt. Each call runs in a fresh empty folder so the CLI has
+    no project files to read and nothing to change.
+    cfg["parse"]: "claude_json" | "codex" | "gemini_json" | "text".
+    """
+    tmpl = cfg["cmd"]
+    has_sys = any("{system}" in a for a in tmpl)
+    prompt = user if has_sys else f"{system}\n\n{user}"
+    with tempfile.TemporaryDirectory(prefix="cognify-cli-") as d:
+        outfile = os.path.join(d, "last_message.txt")
+        argv = [a.replace("{system}", system).replace("{prompt}", prompt)
+                 .replace("{model}", cfg.get("model", "")).replace("{outfile}", outfile) for a in tmpl]
+        stdin = None if any("{prompt}" in a for a in tmpl) else prompt
+        try:
+            p = subprocess.run(argv, input=stdin, capture_output=True, text=True, cwd=d,
+                               timeout=cfg.get("timeout", 900))
+        except FileNotFoundError:
+            raise ProviderError(f"command not found: {argv[0]} (is it installed and on PATH?)")
+        except subprocess.TimeoutExpired:
+            raise ProviderError("CLI timed out")
+        if p.returncode != 0:
+            raise ProviderError(f"{argv[0]} exited {p.returncode}: {(p.stderr or p.stdout)[-400:]}")
+        file_text = open(outfile, encoding="utf-8").read() if os.path.exists(outfile) else None
+    return _parse_cli(cfg.get("parse", "text"), p.stdout, file_text)
+
+
+def _num(d, *keys):
+    return sum(int(d.get(k) or 0) for k in keys)
+
+
+def _parse_cli(kind, stdout, file_text):
+    text, tin, tout, reported = stdout.strip(), 0, 0, None
+    if kind == "claude_json":
+        d = json.loads(stdout)
+        if d.get("is_error"):
+            raise ProviderError(f"claude reported an error: {str(d.get('result'))[:300]}")
+        text = d.get("result") or ""
+        u = d.get("usage") or {}
+        tin = _num(u, "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        tout = _num(u, "output_tokens")
+        reported = d.get("total_cost_usd")
+    elif kind == "codex":
+        last = None
+        for line in stdout.splitlines():
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            item = ev.get("item") or ev.get("msg") or {}
+            if isinstance(item, dict) and item.get("type") in ("agent_message", "assistant_message"):
+                last = item.get("text") or item.get("message") or last
+            u = ev.get("usage") or (item.get("usage") if isinstance(item, dict) else None)
+            if isinstance(u, dict):
+                tin = max(tin, _num(u, "input_tokens"))
+                tout = max(tout, _num(u, "output_tokens"))
+        text = file_text if file_text is not None else (last or stdout.strip())
+    elif kind == "gemini_json":
+        d = json.loads(stdout)
+        text = d.get("response") or ""
+        for m in ((d.get("stats") or {}).get("models") or {}).values():
+            t = m.get("tokens") or {}
+            tin += _num(t, "prompt")
+            tout += _num(t, "candidates", "thoughts")
+    elif file_text is not None:
+        text = file_text
+    return dict(text=text, in_tokens=tin, out_tokens=tout, stop="cli", reported_cost_usd=reported)
