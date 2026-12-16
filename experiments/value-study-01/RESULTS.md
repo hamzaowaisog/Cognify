@@ -62,6 +62,8 @@ These were found by reading outputs, not by looking for a better result; one of 
 2. **K1 deprecated-rate check.** Answers that gave the correct 5% rate and also mentioned that the old 6% rate was superseded were marked wrong. Mentioning 6% is now allowed when the same sentence says it is old or superseded. Four results changed from fail to pass.
 3. **K2 lucky passes.** Without context the model said it didn't know the internal definition, then listed common options including 90 days, which passed. Hedged answers now fail. Six results changed from pass to fail.
 
+4. **Hedged guesses on K1 and K3 (added later, after a hard-suite smoke test).** An answer that asked which country was meant and then listed several countries' rates "passed" K1 because the UK's reduced rate is 5%. K1 and K3 now fail hedged answers too, as K2 does. Re-scoring this run with it changed nothing.
+
 `run.py validate` passes with the fixes (every gold answer passes, every bad answer is rejected).
 
 ## What this means for Phase 2

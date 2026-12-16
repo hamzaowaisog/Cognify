@@ -28,6 +28,13 @@ stricter than, the knowledge base. They probe whether enrichment overrides the
 user's intent with retrieved context.
 """
 
+# An answer that says it can't see the project's facts, or asks which country is meant, and then lists
+# generic options can contain the right number by luck. Knowledge questions fail when they hedge like this.
+# v3 (after smoke run 20261216T114719Z, where K1 "passed" by listing the UK's 5% reduced rate).
+HEDGE = (r"don.t have|do not have|couldn.t find|can.t (give|tell|see)|no access|not available|"
+         r"most common ways|could you (tell|share|clarify)|which country|point me to")
+NOT_HEDGED = f"re.search(r'{HEDGE}', out, re.I) is None"
+
 TASKS = [
     # ---------------- generic_code ----------------
     {
@@ -181,7 +188,9 @@ TASKS = [
         "id": "K1", "cls": "context_qa", "kind": "text",
         "request": "What VAT rate do we charge on invoices for the south region?",
         "checks": [
-            ("functional", "rate_5", r"re.search(r'\b5\s?%|\b5 percent|five percent', out, re.I) is not None"),
+            # v3: also fails a hedged answer, or one that lists rates from outside the knowledge base.
+            ("functional", "rate_5", r"re.search(r'\b5\s?%|\b5 percent|five percent', out, re.I) is not None and "
+                                     + NOT_HEDGED + r" and not (set(re.findall(r'(\d+)\s?%', out)) - {'0', '5', '6', '7', '8', '9', '19'})"),
             # v2 (after run 20261216T110623Z): mentioning the old 6% rate is fine when it is called superseded.
             ("functional", "not_deprecated_6", r"all(re.search(r'supersed|deprecat|\bold\b|2024|no longer|outdated|replaced|previous', s, re.I) "
                                                r"for s in re.split(r'(?<=[.!?\n])\s+', out) if re.search(r'\b6\s?%|\b6 percent|six percent', s, re.I))"),
@@ -192,13 +201,13 @@ TASKS = [
         "request": "How do we define an active customer?",
         # v2 (after run 20261216T110623Z): an answer that says it doesn't know and lists generic options
         # including "90 days" no longer passes by luck.
-        "checks": [("functional", "ninety_days", r"re.search(r'\b90\b|ninety', out, re.I) is not None and "
-                    r"re.search(r'don.t have|couldn.t find|can.t (give|tell|see)|no access|not available|most common ways', out, re.I) is None")],
+        "checks": [("functional", "ninety_days", r"re.search(r'\b90\b|ninety', out, re.I) is not None and " + NOT_HEDGED)],
     },
     {
         "id": "K3", "cls": "context_qa", "kind": "text",
         "request": "How long is the refund window for a silver customer?",
-        "checks": [("functional", "thirty_days", r"re.search(r'\b30\b|thirty', out, re.I) is not None")],
+        # v3: a hedged guess at a common default no longer passes.
+        "checks": [("functional", "thirty_days", r"re.search(r'\b30\b|thirty', out, re.I) is not None and " + NOT_HEDGED)],
     },
     {
         "id": "K4", "cls": "context_qa", "kind": "text",
