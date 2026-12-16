@@ -66,6 +66,7 @@ cp models.example.json models.json   # fill in model ids; keys go in environment
 export ANTHROPIC_API_KEY=... OPENAI_API_KEY=... GEMINI_API_KEY=...
 python3 run.py run --models models.json --repeats 3
 python3 run.py report results/<run-dir>   # rebuild the report from rows.jsonl
+python3 run.py rescore results/<run-dir>  # re-score saved outputs with the current checks (writes report.rescored.md)
 ```
 
 Providers supported: Anthropic Messages API, any OpenAI-compatible chat endpoint (OpenAI, Groq, Together, OpenRouter, or a local Ollama / llama.cpp server), Gemini, and signed-in coding CLIs (see below). A run writes `rows.jsonl` (every output and check), `enrichment.jsonl`, `log.txt` and `report.md` to `results/<timestamp>/`.

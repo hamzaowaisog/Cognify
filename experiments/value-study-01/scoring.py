@@ -25,9 +25,14 @@ print(json.dumps(res))
 '''
 
 
-def extract_code(text):
-    """Pull Python source out of a model reply: the longest fenced block, else the whole reply."""
+def extract_code(text, func=None):
+    """Pull Python source out of a model reply: the fenced block that defines `func`
+    (longest if several), else the longest fenced block, else the whole reply."""
     blocks = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", text, re.S)
+    if func:
+        defs = [b for b in blocks if re.search(rf"^\s*def {re.escape(func)}\s*\(", b, re.M)]
+        if defs:
+            return max(defs, key=len)
     return max(blocks, key=len) if blocks else text
 
 
@@ -46,7 +51,7 @@ def score(task, output):
 
 
 def _score_code(task, output, kinds):
-    code = extract_code(output)
+    code = extract_code(output, task.get("func"))
     with tempfile.TemporaryDirectory() as d:
         src = os.path.join(d, "candidate.py")
         chk = os.path.join(d, "checks.json")

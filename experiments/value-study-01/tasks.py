@@ -182,13 +182,18 @@ TASKS = [
         "request": "What VAT rate do we charge on invoices for the south region?",
         "checks": [
             ("functional", "rate_5", r"re.search(r'\b5\s?%|\b5 percent|five percent', out, re.I) is not None"),
-            ("functional", "not_deprecated_6", r"re.search(r'\b6\s?%|\b6 percent|six percent', out, re.I) is None"),
+            # v2 (after run 20261216T110623Z): mentioning the old 6% rate is fine when it is called superseded.
+            ("functional", "not_deprecated_6", r"all(re.search(r'supersed|deprecat|\bold\b|2024|no longer|outdated|replaced|previous', s, re.I) "
+                                               r"for s in re.split(r'(?<=[.!?\n])\s+', out) if re.search(r'\b6\s?%|\b6 percent|six percent', s, re.I))"),
         ],
     },
     {
         "id": "K2", "cls": "context_qa", "kind": "text",
         "request": "How do we define an active customer?",
-        "checks": [("functional", "ninety_days", r"re.search(r'\b90\b|ninety', out, re.I) is not None")],
+        # v2 (after run 20261216T110623Z): an answer that says it doesn't know and lists generic options
+        # including "90 days" no longer passes by luck.
+        "checks": [("functional", "ninety_days", r"re.search(r'\b90\b|ninety', out, re.I) is not None and "
+                    r"re.search(r'don.t have|couldn.t find|can.t (give|tell|see)|no access|not available|most common ways', out, re.I) is None")],
     },
     {
         "id": "K3", "cls": "context_qa", "kind": "text",

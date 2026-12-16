@@ -153,7 +153,7 @@ def _num(d, *keys):
 
 
 def _parse_cli(kind, stdout, file_text):
-    text, tin, tout, reported = stdout.strip(), 0, 0, None
+    text, tin, tout, reported, served = stdout.strip(), 0, 0, None, None
     if kind == "claude_json":
         d = json.loads(stdout)
         if d.get("is_error"):
@@ -163,6 +163,7 @@ def _parse_cli(kind, stdout, file_text):
         tin = _num(u, "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
         tout = _num(u, "output_tokens")
         reported = d.get("total_cost_usd")
+        served = ",".join((d.get("modelUsage") or {}).keys()) or None
     elif kind == "codex":
         last = None
         for line in stdout.splitlines():
@@ -181,10 +182,12 @@ def _parse_cli(kind, stdout, file_text):
     elif kind == "gemini_json":
         d = json.loads(stdout)
         text = d.get("response") or ""
+        served = ",".join(((d.get("stats") or {}).get("models") or {}).keys()) or None
         for m in ((d.get("stats") or {}).get("models") or {}).values():
             t = m.get("tokens") or {}
             tin += _num(t, "prompt")
             tout += _num(t, "candidates", "thoughts")
     elif file_text is not None:
         text = file_text
-    return dict(text=text, in_tokens=tin, out_tokens=tout, stop="cli", reported_cost_usd=reported)
+    return dict(text=text, in_tokens=tin, out_tokens=tout, stop="cli", reported_cost_usd=reported,
+                served_model=served)

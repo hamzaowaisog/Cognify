@@ -5,6 +5,7 @@
   python3 run.py selftest                      # plumbing test with a fake model (no network, NOT results)
   python3 run.py run --models models.json      # the real study (needs API keys; spends money)
   python3 run.py report results/<run-dir>      # rebuild report.md from a run's JSONL
+  python3 run.py rescore results/<run-dir>     # re-score saved outputs with the current checks
 
 See README.md for the design and the pre-registered decision rules.
 """
@@ -157,7 +158,7 @@ def cmd_run(args, mock=False):
                            "enricher_latency_s": info["latency_s"] if info else 0.0,
                            "enrichment_failed": bool(info and (e is None)),
                            "target_cost_usd": tc, "enricher_cost_usd": ec,
-                           "prompt_chars": len(user)}
+                           "prompt_chars": len(user), "served_model": r.get("served_model")}
                     rows.write(json.dumps(row) + "\n")
                     rows.flush()
                     log(f"{t['id']} {m['name']:<18} {cond:<9} rep{rep} pass={s['pass']} "
@@ -198,9 +199,30 @@ def _fmt(x, pct=False, nd=2):
     return f"{100 * x:.0f}%" if pct else f"{x:.{nd}f}"
 
 
-def write_report(run_dir):
+def cmd_rescore(args):
+    """Re-score a run's saved outputs with the current checks (no model calls).
+    Writes rows.rescored.jsonl and report.rescored.md next to the originals, which stay untouched."""
+    src = os.path.join(args.run_dir, "rows.jsonl")
+    out = open(os.path.join(args.run_dir, "rows.rescored.jsonl"), "w")
+    changed = 0
+    for line in open(src):
+        row = json.loads(line)
+        if not row["error"]:
+            res = scoring.score(BY_ID[row["task"]], row["output"])
+            s = scoring.summarize(res)
+            changed += s["pass"] != row["pass"]
+            row.update(checks=res["checks"], check_kinds=res["kinds"], score_error=res["error"], **s)
+        out.write(json.dumps(row) + "\n")
+    out.close()
+    write_report(args.run_dir, rows_file="rows.rescored.jsonl", out_file="report.rescored.md",
+                 note=f"Re-scored with the current checks: {changed} task results changed from the original report.md.")
+    print(f"{changed} results changed; wrote report.rescored.md")
+    return 0
+
+
+def write_report(run_dir, rows_file="rows.jsonl", out_file="report.md", note=None):
     meta = json.load(open(os.path.join(run_dir, "meta.json")))
-    rows = [json.loads(l) for l in open(os.path.join(run_dir, "rows.jsonl"))]
+    rows = [json.loads(l) for l in open(os.path.join(run_dir, rows_file))]
     enr = [json.loads(l) for l in open(os.path.join(run_dir, "enrichment.jsonl"))] if os.path.exists(
         os.path.join(run_dir, "enrichment.jsonl")) else []
     models = meta["targets"]
@@ -213,6 +235,8 @@ def write_report(run_dir):
         L += ["# Cognify value study 01: results", ""]
     L += [f"Run: `{os.path.basename(run_dir)}` · targets: {', '.join(models)} · enricher: {meta['enricher']} · "
           f"judge: {meta['judge']} · repeats: {meta['repeats']} · tasks: {len({r['task'] for r in rows})}", ""]
+    if note:
+        L += [f"> {note}", ""]
     errs = sum(1 for r in rows if r["error"])
     if errs:
         L += [f"**{errs} target calls failed** and are scored as failures. See log.txt.", ""]
@@ -307,7 +331,7 @@ def write_report(run_dir):
 
     # verdicts
     L += ["## Pre-registered decision rules", ""] + verdicts(models, diffs, rows, per_task, conds)
-    open(os.path.join(run_dir, "report.md"), "w").write("\n".join(L) + "\n")
+    open(os.path.join(run_dir, out_file), "w").write("\n".join(L) + "\n")
 
 
 def verdicts(models, diffs, rows, per_task, conds):
@@ -377,6 +401,8 @@ def main():
         s.add_argument("--tasks", default="")
     r = sub.add_parser("report")
     r.add_argument("run_dir")
+    rs = sub.add_parser("rescore")
+    rs.add_argument("run_dir")
     a = p.parse_args()
     if a.cmd == "validate":
         return cmd_validate(a)
@@ -384,6 +410,8 @@ def main():
         return cmd_run(a, mock=True)
     if a.cmd == "run":
         return cmd_run(a)
+    if a.cmd == "rescore":
+        return cmd_rescore(a)
     write_report(a.run_dir)
     print(os.path.join(a.run_dir, "report.md"))
 
