@@ -253,6 +253,12 @@ def write_report(run_dir, rows_file="rows.jsonl", out_file="report.md", note=Non
           f"judge: {meta['judge']} · repeats: {meta['repeats']} · tasks: {len({r['task'] for r in rows})}", ""]
     if note:
         L += [f"> {note}", ""]
+    served = {}
+    for r in rows:
+        if r.get("served_model"):
+            served.setdefault(r["model"], set()).update(r["served_model"].split(","))
+    if served:
+        L += ["Models that actually answered: " + "; ".join(f"{m} → {', '.join(sorted(v))}" for m, v in served.items()), ""]
     errs = sum(1 for r in rows if r["error"])
     if errs:
         L += [f"**{errs} target calls failed** and are scored as failures. See log.txt.", ""]
@@ -348,7 +354,12 @@ def write_report(run_dir, rows_file="rows.jsonl", out_file="report.md", note=Non
         L.append("")
 
     # verdicts
+    cfg_models = {m.get("name"): m for m in (meta.get("config") or {}).get("models", [])}
+    families = {cfg_models.get(m, {}).get("family") for m in models}
     L += ["## Pre-registered decision rules", ""] + verdicts(models, diffs, rows, per_task, conds)
+    if len(models) > 1 and len(families) == 1 and None not in families:
+        L += [f"_All targets are one model family ({families.pop()}). Any GO or NARROW above holds for that family only; "
+              "it says nothing yet about other providers' models._", ""]
     open(os.path.join(run_dir, out_file), "w").write("\n".join(L) + "\n")
 
 

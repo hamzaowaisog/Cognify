@@ -81,7 +81,7 @@ The question the study was designed to answer is not fully answered yet. Three t
 
 ## Suggested next run
 
-1. Sign in to Codex (`codex login`) and fix the Gemini CLI start-up, so three targets run, ideally including one small or local model.
+1. Codex and Gemini aren't available, so the next run uses three Claude sizes instead (`models.claude-sizes.json`; README "Claude-only version"). That tests the weak-versus-strong question within one family; other families can be added later.
 2. Run the hard suite (`--suite hard`, added after this run; see README "The hard suite"). It adds look-alike documents and reworded requests, so choosing the right context is itself difficult, plus a `context_wide` control.
 3. Turn on the judge to label requirement sources.
 

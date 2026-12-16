@@ -54,6 +54,8 @@ Fixed before any run, implemented in `run.py` (`verdicts`), so results can't be 
 
 6. **Hard suite only (added 16 Dec 2026, before any hard-suite run):** a GO also needs `enriched` to beat `context_wide` by at least 10 points on at least 2 of 3 models, so that a win can't come just from the enricher seeing more chunks than plain retrieval passes on. The NARROW and NO-GO outcomes use the weaker of rules (2) and (6).
 
+7. **Single-family runs:** when all targets come from one model family (such as three Claude sizes), the "models" in rules 1, 2, 4 and 6 are sizes of that family. A GO or NARROW then holds for that family only, and the report says so.
+
 Each run's report also shows paired differences with 95% bootstrap intervals over tasks, and pass rates by task class, so a NARROW outcome says where the value is.
 
 ## The hard suite
@@ -73,6 +75,25 @@ python3 run.py run --models models.json --suite hard --repeats 3
 ```
 
 A hard-suite repeat is 16 tasks × 5 conditions × 3 models = 240 target calls plus 32 enricher calls.
+
+### Claude-only version
+
+Without Codex or Gemini, `models.claude-sizes.json` runs three Claude sizes (Haiku, Sonnet, Opus) as the three targets through the signed-in Claude Code CLI, with Haiku as the enricher. The sizes stand in for the weak-versus-strong question.
+
+```bash
+python3 run.py run --models models.claude-sizes.json --suite hard --tasks K1 --conditions raw   # smoke test: each size answers once
+python3 run.py run --models models.claude-sizes.json --suite hard --repeats 3
+```
+
+What a Claude-only run can tell us:
+- Whether enrichment beats plain retrieval, and beats simply passing more chunks, when finding the right context is hard.
+- Whether a small model with enrichment catches up with a large model with plain retrieval (VH-3), which is the cheapest-model use case for Cognify.
+- Whether the effect changes with model size, and whether enrichment drifts from what the user asked.
+
+What it can't tell us:
+- Whether the result holds for other providers' models. Models from one family share training and habits, so three Claude sizes are not three independent tests; treat agreement across them as weaker evidence than agreement across families.
+- Anything about bare models: Claude Code adds its own harness around each call.
+- Whether Haiku as both the enricher and the weakest target flatters or hurts that pairing; a later run could swap the enricher.
 
 ## Running it
 
