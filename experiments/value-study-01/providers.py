@@ -1,0 +1,106 @@
+"""Thin, stdlib-only model clients. Raw HTTP on purpose: this throwaway study has to
+call several vendors through one interface without installing anything.
+
+Model config (one entry in models.json):
+  {"name": "...", "type": "anthropic" | "openai_compat" | "gemini" | "mock",
+   "model": "<provider model id>",
+   "api_key_env": "ENV_VAR_WITH_KEY",          # never put keys in the file
+   "base_url": "...",                          # openai_compat only (also Ollama / llama.cpp servers)
+   "params": {...},                            # merged into the request body
+   "price_in_per_mtok": 0.0, "price_out_per_mtok": 0.0}   # USD; null if unknown
+"""
+import json, os, time, urllib.error, urllib.request
+
+
+class ProviderError(Exception):
+    pass
+
+
+def _post(url, headers, body, timeout=300, attempts=4):
+    data = json.dumps(body).encode()
+    last = None
+    for i in range(attempts):
+        req = urllib.request.Request(url, data=data, headers={"content-type": "application/json", **headers})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="replace")[:500]
+            last = ProviderError(f"HTTP {e.code}: {msg}")
+            if e.code not in (408, 429, 500, 502, 503, 504, 529):
+                raise last
+        except (urllib.error.URLError, TimeoutError) as e:
+            last = ProviderError(f"network: {e}")
+        time.sleep(2 ** i * 2)
+    raise last
+
+
+def _key(cfg):
+    env = cfg.get("api_key_env")
+    if not env:
+        return None
+    v = os.environ.get(env)
+    if not v:
+        raise ProviderError(f"environment variable {env} is not set for model '{cfg['name']}'")
+    return v
+
+
+def call(cfg, system, user, max_tokens=4000, role="target"):
+    """Returns dict(text, in_tokens, out_tokens, latency_s, stop)."""
+    t0 = time.perf_counter()
+    typ = cfg["type"]
+    if typ == "anthropic":
+        body = {"model": cfg["model"], "max_tokens": cfg.get("max_tokens", max_tokens), "system": system,
+                "messages": [{"role": "user", "content": user}], **cfg.get("params", {})}
+        base = cfg.get("base_url", "https://api.anthropic.com")  # deliberately not read from the environment
+        r = _post(f"{base}/v1/messages", {"x-api-key": _key(cfg), "anthropic-version": "2023-06-01"}, body)
+        if r.get("stop_reason") == "refusal":
+            raise ProviderError(f"refusal: {r.get('stop_details')}")
+        text = "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
+        u = r.get("usage", {})
+        out = dict(text=text, in_tokens=u.get("input_tokens", 0), out_tokens=u.get("output_tokens", 0), stop=r.get("stop_reason"))
+    elif typ == "openai_compat":
+        body = {"model": cfg["model"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                **cfg.get("params", {})}
+        key = _key(cfg)
+        r = _post(cfg["base_url"].rstrip("/") + "/chat/completions", {"authorization": f"Bearer {key}"} if key else {}, body)
+        ch = r["choices"][0]
+        u = r.get("usage") or {}
+        out = dict(text=ch["message"].get("content") or "", in_tokens=u.get("prompt_tokens", 0),
+                   out_tokens=u.get("completion_tokens", 0), stop=ch.get("finish_reason"))
+    elif typ == "gemini":
+        body = {"systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": user}]}], **cfg.get("params", {})}
+        base = cfg.get("base_url", "https://generativelanguage.googleapis.com/v1beta")
+        r = _post(f"{base}/models/{cfg['model']}:generateContent", {"x-goog-api-key": _key(cfg)}, body)
+        cand = (r.get("candidates") or [{}])[0]
+        text = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []) if not p.get("thought"))
+        u = r.get("usageMetadata", {})
+        out = dict(text=text, in_tokens=u.get("promptTokenCount", 0),
+                   out_tokens=u.get("candidatesTokenCount", 0) + u.get("thoughtsTokenCount", 0), stop=cand.get("finishReason"))
+    elif typ == "mock":
+        out = _mock(role, user)
+    else:
+        raise ProviderError(f"unknown provider type {typ}")
+    out["latency_s"] = time.perf_counter() - t0
+    return out
+
+
+def cost_usd(cfg, in_tokens, out_tokens):
+    pi, po = cfg.get("price_in_per_mtok"), cfg.get("price_out_per_mtok")
+    if pi is None or po is None:
+        return None
+    return (in_tokens * pi + out_tokens * po) / 1e6
+
+
+def _mock(role, user):
+    """Plumbing self-test only. Produces obviously fake output; never valid results."""
+    if role == "enricher":
+        text = json.dumps({"requirements": [{"text": "MOCK requirement", "source": "assumed"}],
+                           "relevant_chunks": [], "conflicts": []})
+    elif role == "judge":
+        text = json.dumps({"labels": []})
+    else:
+        text = "MOCK OUTPUT"
+    n = len(user) // 4
+    return dict(text=text, in_tokens=n, out_tokens=len(text) // 4, stop="mock")

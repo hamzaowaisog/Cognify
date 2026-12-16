@@ -1,0 +1,18 @@
+{
+  "_comment": "Copy to models.json and fill in. Keys come from environment variables, never this file. Prices are USD per million tokens; leave null if unknown and the report shows tokens only. The Claude prices are Anthropic list prices as cached on 2026-11-03; check before relying on them. Model ids marked REPLACE are placeholders.",
+  "targets": ["frontier", "mid", "open"],
+  "enricher": "enricher",
+  "judge": "judge",
+  "models": [
+    {"name": "frontier", "type": "anthropic", "model": "claude-opus-5-5", "api_key_env": "ANTHROPIC_API_KEY",
+     "max_tokens": 16000, "price_in_per_mtok": 4.0, "price_out_per_mtok": 20.0},
+    {"name": "mid", "type": "openai_compat", "base_url": "https://api.openai.com/v1", "model": "REPLACE_WITH_MODEL_ID",
+     "api_key_env": "OPENAI_API_KEY", "params": {}, "price_in_per_mtok": null, "price_out_per_mtok": null},
+    {"name": "open", "type": "openai_compat", "base_url": "http://localhost:11434/v1", "model": "qwen2.5:7b-instruct",
+     "params": {"temperature": 0}, "price_in_per_mtok": 0, "price_out_per_mtok": 0},
+    {"name": "enricher", "type": "anthropic", "model": "claude-haiku-5-5", "api_key_env": "ANTHROPIC_API_KEY",
+     "max_tokens": 8000, "price_in_per_mtok": 0.10, "price_out_per_mtok": 0.50},
+    {"name": "judge", "type": "gemini", "model": "REPLACE_WITH_MODEL_ID", "api_key_env": "GEMINI_API_KEY",
+     "price_in_per_mtok": null, "price_out_per_mtok": null}
+  ]
+}
