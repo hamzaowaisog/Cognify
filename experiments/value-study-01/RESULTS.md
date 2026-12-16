@@ -1,5 +1,7 @@
 # Value study 01: results
 
+> A later run on the hard suite with three Claude sizes is written up in `RESULTS-HARD.md`. Its outcome is NARROW: enrichment beats top-4 retrieval but not wide retrieval, except on Haiku.
+
 Run `results/20261216T110623Z`, made by Mirru on 16 Dec 2026 through the signed-in Claude Code CLI. 16 tasks, 4 conditions, 3 repeats, 192 target calls, 0 call errors.
 
 ## Short answer

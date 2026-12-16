@@ -7,6 +7,8 @@
   python3 run.py run --models models.json --suite hard   # reworded requests + look-alike documents
   python3 run.py report results/<run-dir>      # rebuild report.md from a run's JSONL
   python3 run.py rescore results/<run-dir>     # re-score saved outputs with the current checks
+  python3 run.py rescore --drop-errors <dir>   # same, for a run stopped part-way (drops failed calls, incomplete tasks)
+  python3 run.py merge <dir> <dir> ...         # combine a stopped run with a follow-up run of the missing tasks
 
 See README.md for the design and the pre-registered decision rules.
 """
@@ -219,10 +221,29 @@ def cmd_rescore(args):
     """Re-score a run's saved outputs with the current checks (no model calls).
     Writes rows.rescored.jsonl and report.rescored.md next to the originals, which stay untouched."""
     src = os.path.join(args.run_dir, "rows.jsonl")
+    rows_in = [json.loads(l) for l in open(src)]
+    note_extra = ""
+    if getattr(args, "drop_errors", False):
+        # A stopped run (for example a usage limit) leaves failed calls and unrun tasks. Scoring those as
+        # failures would bias every comparison, so drop failed calls, then keep only tasks that have every
+        # model x condition x repeat cell, so paired comparisons stay paired.
+        meta = json.load(open(os.path.join(args.run_dir, "meta.json")))
+        need = len(meta["targets"]) * len(meta["conditions"]) * meta["repeats"]
+        n_err = sum(1 for r in rows_in if r["error"])
+        ok = [r for r in rows_in if not r["error"]]
+        count = {}
+        for r in ok:
+            count[r["task"]] = count.get(r["task"], 0) + 1
+        keep = {t for t, n in count.items() if n == need}
+        partial = sorted(t for t in count if t not in keep)
+        missing = [t["id"] for t in TASKS if t["id"] not in count]
+        rows_in = [r for r in ok if r["task"] in keep]
+        note_extra = (f" Partial run: dropped {n_err} failed calls; kept {len(keep)} complete tasks"
+                      f"{'; left out incomplete ' + ', '.join(partial) if partial else ''}"
+                      f"{'; never run: ' + ', '.join(missing) if missing else ''}.")
     out = open(os.path.join(args.run_dir, "rows.rescored.jsonl"), "w")
     changed = 0
-    for line in open(src):
-        row = json.loads(line)
+    for row in rows_in:
         if not row["error"]:
             res = scoring.score(BY_ID[row["task"]], row["output"])
             s = scoring.summarize(res)
@@ -231,8 +252,54 @@ def cmd_rescore(args):
         out.write(json.dumps(row) + "\n")
     out.close()
     write_report(args.run_dir, rows_file="rows.rescored.jsonl", out_file="report.rescored.md",
-                 note=f"Re-scored with the current checks: {changed} task results changed from the original report.md.")
+                 note=f"Re-scored with the current checks: {changed} task results changed from the original scoring."
+                      + note_extra)
     print(f"{changed} results changed; wrote report.rescored.md")
+    return 0
+
+
+def cmd_merge(args):
+    """Combine runs of the same design (for example a run stopped by a usage limit and a follow-up run of the
+    missing tasks) into one run folder. Failed calls are dropped; for each task the later run wins."""
+    metas = [json.load(open(os.path.join(d, "meta.json"))) for d in args.run_dirs]
+    keys = ("targets", "conditions", "repeats", "suite", "enricher", "enricher_k", "wide_k", "top_k")
+    for m in metas[1:]:
+        diff = [k for k in keys if m.get(k) != metas[0].get(k)]
+        if diff:
+            print(f"runs differ in {', '.join(diff)}; not merging")
+            return 1
+    by_task, enr_by_task = {}, {}
+    for d in args.run_dirs:  # later runs replace earlier ones task by task
+        rows = [json.loads(l) for l in open(os.path.join(d, "rows.jsonl"))]
+        done = {}
+        for r in rows:
+            if not r["error"]:
+                done.setdefault(r["task"], []).append(r)
+        by_task.update(done)
+        ep = os.path.join(d, "enrichment.jsonl")
+        if os.path.exists(ep):
+            for l in open(ep):
+                e = json.loads(l)
+                if e["task"] in done:
+                    enr_by_task.setdefault(d, {}).setdefault(e["task"], []).append(e)
+    out = os.path.join(HERE, "results", datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-merged")
+    os.makedirs(out)
+    meta = dict(metas[0], merged_from=[os.path.basename(os.path.normpath(d)) for d in args.run_dirs])
+    json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=2)
+    order = [t["id"] for t in TASKS]
+    with open(os.path.join(out, "rows.jsonl"), "w") as f:
+        for t in sorted(by_task, key=order.index):
+            for r in by_task[t]:
+                f.write(json.dumps(r) + "\n")
+    with open(os.path.join(out, "enrichment.jsonl"), "w") as f:
+        latest = {}
+        for d in args.run_dirs:
+            latest.update(enr_by_task.get(d, {}))
+        for t in sorted(latest, key=order.index):
+            for e in latest[t]:
+                f.write(json.dumps(e) + "\n")
+    write_report(out)
+    print(out)
     return 0
 
 
@@ -442,8 +509,12 @@ def main():
         s.add_argument("--tasks", default="")
     r = sub.add_parser("report")
     r.add_argument("run_dir")
+    mg = sub.add_parser("merge")
+    mg.add_argument("run_dirs", nargs="+")
     rs = sub.add_parser("rescore")
     rs.add_argument("run_dir")
+    rs.add_argument("--drop-errors", action="store_true",
+                    help="for a stopped run: drop failed calls and keep only tasks with every cell")
     a = p.parse_args()
     if a.cmd == "validate":
         return cmd_validate(a)
@@ -453,6 +524,8 @@ def main():
         return cmd_run(a)
     if a.cmd == "rescore":
         return cmd_rescore(a)
+    if a.cmd == "merge":
+        return cmd_merge(a)
     write_report(a.run_dir)
     print(os.path.join(a.run_dir, "report.md"))
 
