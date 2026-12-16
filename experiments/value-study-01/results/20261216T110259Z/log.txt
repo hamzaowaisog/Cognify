@@ -1,0 +1,6 @@
+K1 claude-cli         raw       rep0 pass=False checks=0.50 ERR claude exited 1: Failed to authenticate: this login reached its time limit and c
+K1 codex-cli          raw       rep0 pass=False checks=0.50 ERR codex exited 1: Error: Not logged in. Run `codex login` or set CODEX_API_KEY.
+
+K1 gemini-cli         raw       rep0 pass=False checks=0.50 ERR gemini exited 1: 
+An unexpected critical error occurred: Your current account is
+report: /Users/mhamza/Desktop/Cognify/experiments/value-study-01/results/20261216T110259Z/report.md

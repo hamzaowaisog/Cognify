@@ -1,0 +1,3 @@
+K1 claude-cli         raw       rep0 pass=False checks=0.50
+K1 claude-cli         enriched  rep0 pass=True checks=1.00
+report: /Users/mhamza/Desktop/Cognify/experiments/value-study-01/results/20261216T110551Z/report.md

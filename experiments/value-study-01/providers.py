@@ -138,7 +138,12 @@ def _cli(cfg, system, user):
         except subprocess.TimeoutExpired:
             raise ProviderError("CLI timed out")
         if p.returncode != 0:
-            raise ProviderError(f"{argv[0]} exited {p.returncode}: {(p.stderr or p.stdout)[-400:]}")
+            msg = p.stderr or p.stdout
+            try:  # claude -p puts the real error in the JSON "result" field
+                msg = json.loads(p.stdout).get("result") or msg
+            except (ValueError, AttributeError):
+                pass
+            raise ProviderError(f"{argv[0]} exited {p.returncode}: {msg[-400:]}")
         file_text = open(outfile, encoding="utf-8").read() if os.path.exists(outfile) else None
     return _parse_cli(cfg.get("parse", "text"), p.stdout, file_text)
 

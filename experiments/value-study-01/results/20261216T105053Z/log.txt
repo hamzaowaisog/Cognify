@@ -1,0 +1,4 @@
+K1 claude-cli         raw       rep0 pass=False checks=0.50 ERR command not found: claude (is it installed and on PATH?)
+K1 codex-cli          raw       rep0 pass=False checks=0.50 ERR command not found: codex (is it installed and on PATH?)
+K1 gemini-cli         raw       rep0 pass=False checks=0.50 ERR command not found: gemini (is it installed and on PATH?)
+report: /Users/mhamza/Desktop/Cognify/experiments/value-study-01/results/20261216T105053Z/report.md

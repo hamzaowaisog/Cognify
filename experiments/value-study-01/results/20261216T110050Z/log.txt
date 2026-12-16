@@ -1,0 +1,5 @@
+K1 claude-cli         raw       rep0 pass=False checks=0.50 ERR claude exited 1: r":true,"num_turns":1,"subtype":"success","api_error_status":nu
+K1 codex-cli          raw       rep0 pass=False checks=0.50 ERR codex exited 1: Error: Not logged in. Run `codex login` or set CODEX_API_KEY.
+
+K1 gemini-cli         raw       rep0 pass=False checks=0.50 ERR gemini exited 55: [31mGemini CLI is not running in a trusted directory. To proc
+report: /Users/mhamza/Desktop/Cognify/experiments/value-study-01/results/20261216T110050Z/report.md
