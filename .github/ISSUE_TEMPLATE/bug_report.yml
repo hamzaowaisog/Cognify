@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in Cognify doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out private code and data from your project.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `cognify --version` and `cognify doctor`
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: OS and Python version
+      placeholder: macOS 15, Python 3.12

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""A stand-in for the `claude mcp add|get|remove` commands Cognify's installer runs, for CI where Claude Code is not
+installed. It keeps local-scope servers in $HOME/.claude.json under projects[<cwd>].mcpServers, as Claude Code does."""
+import json, os, sys
+
+path = os.path.join(os.path.expanduser("~"), ".claude.json")
+try:
+    cfg = json.load(open(path))
+except (OSError, ValueError):
+    cfg = {}
+args = sys.argv[1:]
+if args[:1] != ["mcp"]:
+    sys.exit(2)
+cmd, name = args[1], args[2]
+proj = cfg.setdefault("projects", {})
+root = os.getcwd()
+
+
+def save():
+    with open(path, "w") as f:
+        f.write(json.dumps(cfg, indent=2))
+
+
+if cmd == "get":
+    server = (proj.get(root) or {}).get("mcpServers", {}).get(name)
+    if not server:
+        sys.exit(1)
+    print(f"{name}:\n  Scope: Local config\n  Type: stdio\n  Command: {server['command']}\n  Args: {' '.join(server['args'])}")
+    sys.exit(0)
+if cmd == "add":
+    cmdline = args[args.index("--") + 1:]
+    entry = proj.setdefault(root, {"allowedTools": [], "mcpServers": {}})
+    entry.setdefault("mcpServers", {})[name] = {"type": "stdio", "command": cmdline[0], "args": cmdline[1:], "env": {}}
+    save()
+    print(f"Added stdio MCP server {name}")
+    sys.exit(0)
+if cmd == "remove":
+    servers = (proj.get(root) or {}).get("mcpServers", {})
+    if name not in servers:
+        sys.exit(1)
+    del servers[name]
+    save()
+    sys.exit(0)
+sys.exit(2)

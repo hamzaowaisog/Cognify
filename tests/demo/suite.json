@@ -1,0 +1,122 @@
+{
+ "name": "shelfwise-demo",
+ "head": "demo-head",
+ "tasks": [
+  {
+   "id": "D1",
+   "kind": "replay",
+   "cutoff": "before-SHELF-2",
+   "ticket": "SHELF-2",
+   "prompt": "add a daily late fee to loans",
+   "needed": [
+    [
+     "fees are Decimal",
+     "Decimal"
+    ],
+    [
+     "round with roundMoney",
+     "roundMoney"
+    ],
+    [
+     "specs use a real database",
+     "real local test Postgres"
+    ]
+   ]
+  },
+  {
+   "id": "D2",
+   "kind": "replay",
+   "cutoff": "before-SHELF-3",
+   "ticket": "SHELF-3",
+   "prompt": "members should be able to return books, damaged ones need approval",
+   "needed": [
+    [
+     "librarians approve damaged returns",
+     "Librarians approve"
+    ],
+    [
+     "roles via RolesGuard",
+     "RolesGuard"
+    ],
+    [
+     "late fee on the loan",
+     "lateFee"
+    ]
+   ]
+  },
+  {
+   "id": "D3",
+   "kind": "question",
+   "cutoff": "demo-head",
+   "prompt": "who can approve book returns?",
+   "needed": [
+    [
+     "librarian role",
+     "librarian"
+    ],
+    [
+     "RolesGuard",
+     "RolesGuard"
+    ]
+   ]
+  },
+  {
+   "id": "D4",
+   "kind": "review",
+   "cutoff": "demo-head",
+   "prompt": "review my change to the total due",
+   "material": {
+    "base": "demo-head",
+    "head": "review-change",
+    "paths": [
+     "apps/api/src/modules/loans/loans.service.ts"
+    ]
+   },
+   "needed": [
+    [
+     "review said keep totalDue in Decimal",
+     "keep totalDue in Decimal"
+    ],
+    [
+     "roundMoney",
+     "roundMoney"
+    ]
+   ]
+  },
+  {
+   "id": "D5",
+   "kind": "question",
+   "cutoff": "demo-head",
+   "prompt": "how is the daily late fee set and where is it charged",
+   "needed": [
+    [
+     "the board sets the fee each January",
+     "library board"
+    ],
+    [
+     "charged in chargeLateFee",
+     "chargeLateFee"
+    ],
+    [
+     "web loan list",
+     "LoanList"
+    ],
+    [
+     "member loan limit",
+     "maxLoans"
+    ]
+   ]
+  }
+ ],
+ "project_prompts": [
+  "why is the late fee on a loan a cent off",
+  "make member search show the loan count"
+ ],
+ "update": {
+  "start": "v0",
+  "end": "demo-head",
+  "first_parent": false
+ },
+ "prs": "prs.json",
+ "memory": "notes.md"
+}

@@ -1,0 +1,52 @@
+[
+ {
+  "number": 1,
+  "title": "SHELF-1: member search ignores case",
+  "body": "Librarians type names in any case. Search members case-insensitively.",
+  "created_at": "2026-01-03T10:00:00Z",
+  "merged_at": "2026-01-03T12:00:00Z",
+  "head": "shelf-1-member-search",
+  "comments": []
+ },
+ {
+  "number": 2,
+  "title": "SHELF-2: charge late fees per day in Decimal",
+  "body": "Late fees are the daily fee times days late, rounded half up with roundMoney. Stored as Decimal per ADR 0001.",
+  "created_at": "2026-01-05T10:00:00Z",
+  "merged_at": "2026-01-05T15:00:00Z",
+  "head": "shelf-2-late-fees",
+  "comments": [
+   {
+    "id": 201,
+    "in_reply_to": null,
+    "path": "apps/api/src/modules/loans/loans.service.ts",
+    "body": "Please keep totalDue in Decimal too, and round it with roundMoney, not Number().",
+    "created_at": "2026-01-05T11:00:00Z"
+   },
+   {
+    "id": 202,
+    "in_reply_to": 201,
+    "path": "apps/api/src/modules/loans/loans.service.ts",
+    "body": "Done, totalDue goes through roundMoney.",
+    "created_at": "2026-01-05T12:00:00Z"
+   }
+  ]
+ },
+ {
+  "number": 3,
+  "title": "SHELF-3: book returns with librarian approval for damage",
+  "body": "Members return books; a damaged return needs a librarian to approve it, guarded by @Roles('librarian').",
+  "created_at": "2026-01-07T10:00:00Z",
+  "merged_at": "2026-01-07T16:00:00Z",
+  "head": "shelf-3-book-returns",
+  "comments": [
+   {
+    "id": 301,
+    "in_reply_to": null,
+    "path": "apps/api/src/modules/book-returns/book-returns.controller.ts",
+    "body": "Use RolesGuard with @Roles, not a manual role check in the service.",
+    "created_at": "2026-01-07T12:00:00Z"
+   }
+  ]
+ }
+]

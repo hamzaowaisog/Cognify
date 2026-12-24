@@ -1,0 +1,32 @@
+name: Pack missed something
+description: A pack left out context the answer needed, or carried something unhelpful
+labels: [pack-quality]
+body:
+  - type: markdown
+    attributes:
+      value: These reports are the most useful feedback right now. Describe your project in general terms and leave out private code.
+  - type: input
+    id: project
+    attributes:
+      label: Kind of project
+      placeholder: NestJS + Next.js monorepo, about 40k lines, 300 merged PRs
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: The prompt
+    validations:
+      required: true
+  - type: textarea
+    id: needed
+    attributes:
+      label: What the answer needed
+      description: The rule, decision or code that should have been in the pack, and where it lives in the repo.
+    validations:
+      required: true
+  - type: textarea
+    id: pack
+    attributes:
+      label: What the pack held instead
+      description: A summary of `cognify pack "your prompt"`, with private parts removed.

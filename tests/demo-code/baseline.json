@@ -1,0 +1,31 @@
+{
+ "v1_needed": [
+  0,
+  0
+ ],
+ "v1_touch_or_map": [
+  0,
+  0
+ ],
+ "v1_changed_code": [
+  1,
+  1
+ ],
+ "answer_code": [
+  6,
+  6
+ ],
+ "answer_code_mcp": [
+  6,
+  6
+ ],
+ "answer_code_p3": [
+  6,
+  6
+ ],
+ "answer_code_mcp_p3": [
+  6,
+  6
+ ],
+ "v1_pack_fingerprint": "2ddc5a5744897140"
+}

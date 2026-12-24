@@ -1,0 +1,33 @@
+{
+ "same": [
+  5,
+  5
+ ],
+ "needed": [
+  14,
+  14
+ ],
+ "touch_or_map": [
+  1,
+  1
+ ],
+ "changed_code": [
+  1,
+  1
+ ],
+ "project_context": [
+  7,
+  7
+ ],
+ "generic_bypass": [
+  15,
+  15
+ ],
+ "generic_tune_bypass": [
+  12,
+  12
+ ],
+ "update_mismatches": 0,
+ "update_commits": 6,
+ "pack_fingerprint": "9a9a6f63a001befd"
+}

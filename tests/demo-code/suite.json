@@ -1,0 +1,71 @@
+{
+ "name": "shelfwise-code",
+ "about": "M2's check on the made-up Shelfwise repo: does the pack carry the code that answers the prompt? Each answer is a line found by regex at the cutoff. Kept apart from tests/demo so that suite's frozen numbers stay as M0 froze them.",
+ "head": "demo-head",
+ "prs": "../demo/prs.json",
+ "memory": "../demo/notes.md",
+ "tasks": [
+  {
+   "id": "D6",
+   "kind": "code",
+   "cutoff": "demo-head",
+   "prompt": "how does borrowing check the member's loan limit?",
+   "answer": [
+    [
+     "borrow",
+     "apps/api/src/modules/loans/loans.service.ts",
+     "^  async borrow\\("
+    ],
+    [
+     "Member model",
+     "apps/api/prisma/schema.prisma",
+     "^model Member \\{"
+    ]
+   ]
+  },
+  {
+   "id": "D7",
+   "kind": "code",
+   "cutoff": "demo-head",
+   "prompt": "add a due date to loans",
+   "answer": [
+    [
+     "Loan model",
+     "apps/api/prisma/schema.prisma",
+     "^model Loan \\{"
+    ],
+    [
+     "borrow writes loans",
+     "apps/api/src/modules/loans/loans.service.ts",
+     "^  async borrow\\("
+    ]
+   ]
+  },
+  {
+   "id": "D8",
+   "kind": "code",
+   "cutoff": "demo-head",
+   "prompt": "who can approve damaged returns?",
+   "answer": [
+    [
+     "librarian role",
+     "apps/api/src/modules/book-returns/book-returns.controller.ts",
+     "^  @Roles\\('librarian'\\)"
+    ]
+   ]
+  },
+  {
+   "id": "D9",
+   "kind": "review",
+   "cutoff": "demo-head",
+   "prompt": "review my change to the total due",
+   "material": {
+    "base": "demo-head",
+    "head": "review-change",
+    "paths": [
+     "apps/api/src/modules/loans/loans.service.ts"
+    ]
+   }
+  }
+ ]
+}

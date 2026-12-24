@@ -1,0 +1,89 @@
+{
+ "same": [
+  9,
+  9
+ ],
+ "needed": [
+  14,
+  14
+ ],
+ "touch_or_map": [
+  1,
+  1
+ ],
+ "changed_code": [
+  2,
+  2
+ ],
+ "project_context": [
+  9,
+  9
+ ],
+ "generic_bypass": [
+  15,
+  15
+ ],
+ "generic_tune_bypass": [
+  12,
+  12
+ ],
+ "pack_fingerprint": "dda3ad4bdd6c6451",
+ "v1_needed": [
+  14,
+  14
+ ],
+ "v1_touch_or_map": [
+  1,
+  1
+ ],
+ "v1_changed_code": [
+  2,
+  2
+ ],
+ "answer_code": [
+  7,
+  7
+ ],
+ "answer_code_mcp": [
+  7,
+  7
+ ],
+ "answer_code_p3": [
+  7,
+  7
+ ],
+ "answer_code_mcp_p3": [
+  7,
+  7
+ ],
+ "v1_pack_fingerprint": "77bedc794d519445",
+ "notes_hit": [
+  5,
+  5
+ ],
+ "notes_hit_mcp": [
+  5,
+  5
+ ],
+ "notes_hit_hook": [
+  5,
+  5
+ ],
+ "notes_unwanted": [
+  0,
+  51
+ ],
+ "notes_replaced": [
+  0,
+  27
+ ],
+ "notes_v1_needed": [
+  14,
+  14
+ ],
+ "notes_answer_code_mcp": [
+  7,
+  7
+ ],
+ "notes_pack_fingerprint": "7bf1629ff2471981"
+}

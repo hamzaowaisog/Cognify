@@ -1,0 +1,26 @@
+# Data from the projects you run Cognify on stays on your machine, never in this repo:
+# study results, packs, answers, judge output, PR text, memory notes, eval suites.
+results/
+**/results/
+packs/
+**/cache/
+prs.json
+notes.md
+*.pkl
+traces.jsonl
+suites/
+.cognify-private/
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# The made-up test project is safe to keep
+!tests/demo/prs.json
+!tests/demo/notes.md
+!tests/demo-notes/notes.md
